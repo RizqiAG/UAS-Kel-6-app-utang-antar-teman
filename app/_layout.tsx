@@ -1,40 +1,52 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+import {
+  DarkTheme,
+  DefaultTheme,
+  ThemeProvider,
+} from "@react-navigation/native";
+import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import "react-native-reanimated";
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useColorScheme } from "@/hooks/use-color-scheme";
+// ✅ IMPORT TRANSACTION PROVIDER
+import { TransactionProvider } from "../context/TransactionContext";
 
-// [INTEGRASI] 1. Impor Transaction Provider Anda
-// Path ini berasumsi folder 'context' Anda ada di root (luar folder 'app')
-import { TransactionProvider } from '../context/TransactionContext';
-
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+// Mencegah splash screen hilang otomatis (opsional, bisa dihapus jika mau)
+SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
+  // --- BAGIAN FONT DIHAPUS AGAR TIDAK ERROR ---
+  // Kita langsung sembunyikan splash screen saat komponen dimuat
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      {/* [INTEGRASI] 2. Bungkus seluruh navigasi (Stack) dengan Provider */}
-      <TransactionProvider>
+    // ✅ 1. BUNGKUS APLIKASI DENGAN TRANSACTION PROVIDER
+    <TransactionProvider>
+      <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
         <Stack>
+          {/* Halaman Tab Utama */}
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          
-          {/* [INTEGRASI] 3. Ganti "modal" menjadi "addTransaction" */}
-          <Stack.Screen 
-            name="addTransaction" 
-            options={{ 
-              presentation: 'modal', 
-              // Sembunyikan header default agar header kustom di halaman itu tampil
-              headerShown: false 
-            }} 
+
+          {/* ✅ 2. REGISTER HALAMAN MODAL ADD TRANSACTION */}
+          <Stack.Screen
+            name="addTransaction"
+            options={{
+              presentation: "modal", // Agar muncul sebagai popup/modal
+              headerShown: false, // Sembunyikan header default
+            }}
           />
+
+          {/* Halaman Not Found */}
+          <Stack.Screen name="+not-found" />
         </Stack>
         <StatusBar style="auto" />
-      </TransactionProvider>
-    </ThemeProvider>
+      </ThemeProvider>
+    </TransactionProvider>
   );
 }

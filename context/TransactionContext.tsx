@@ -1,94 +1,115 @@
-import React, { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import React, { createContext, ReactNode, useContext, useState } from "react";
 
-// 1. Mendefinisikan Tipe Data
+// Tipe Data
 export interface Transaction {
   id: string;
-  contactName: string;
-  type: 'owe' | 'receive'; // 'owe' = saya utang, 'receive' = saya diutangi
+  name: string;
+  title: string;
   amount: number;
-  description?: string;
-  date: Date;
+  date: string;
+  type: "owe" | "lend";
+  status: "settled" | "pending";
 }
 
-// Tipe data untuk input transaksi baru (tanpa id dan date)
-export type NewTransactionInput = Omit<Transaction, 'id' | 'date'>;
-
-// 2. Mendefinisikan Tipe Konteks
 interface TransactionContextType {
-  transactions: Transaction[];
-  addTransaction: (tx: NewTransactionInput) => void;
-  totalOwe: number;
-  totalReceive: number;
-  deleteTransaction: (id: string) => void; // ✅ Tambahan fungsi delete
+  contacts: any[];
+  history: Transaction[];
+  addTransaction: (tx: any) => void;
+  deleteTransaction: (id: string) => void; // ✅ WAJIB ADA
+  markAsPaid: (id: string) => void; // ✅ WAJIB ADA
 }
 
-// 3. Membuat Konteks
 const TransactionContext = createContext<TransactionContextType | null>(null);
 
-// 4. Membuat Provider (Pembungkus)
-interface TransactionProviderProps {
-  children: ReactNode;
-}
-
-export const TransactionProvider: React.FC<TransactionProviderProps> = ({ children }) => {
-  // [STATE] Menyimpan semua transaksi di sini
-  const [transactions, setTransactions] = useState<Transaction[]>([
-    // Data awal untuk contoh
-    { id: '1', contactName: 'Rizal (Contoh)', type: 'owe', amount: 50000, date: new Date(), description: 'Makan siang' },
-    { id: '2', contactName: 'Sarah (Contoh)', type: 'receive', amount: 75000, date: new Date(), description: 'Tiket bioskop' },
-    { id: '3', contactName: 'Ahmad (Contoh)', type: 'owe', amount: 30000, date: new Date(), description: 'Bensin' },
+export const TransactionProvider = ({ children }: { children: ReactNode }) => {
+  // Data Dummy Awal
+  const [contacts, setContacts] = useState([
+    { id: "1", name: "Rizal", balance: -50000 },
+    { id: "2", name: "Sarah", balance: 75000 },
   ]);
 
-  // [FUNGSI] Logika untuk menambah transaksi baru
-  const addTransaction = (tx: NewTransactionInput) => {
-    const newTransaction: Transaction = {
-      ...tx,
-      id: Math.random().toString(36).substring(2, 9), // ID acak
-      date: new Date(),
+  const [history, setHistory] = useState<Transaction[]>([
+    {
+      id: "h1",
+      name: "Rizal",
+      title: "Lunch",
+      amount: 50000,
+      type: "owe",
+      date: "2025-11-13",
+      status: "settled",
+    },
+    {
+      id: "h2",
+      name: "Sarah",
+      title: "Movie tickets",
+      amount: 75000,
+      type: "lend",
+      date: "2025-11-12",
+      status: "pending",
+    },
+    {
+      id: "h3",
+      name: "Ahmad",
+      title: "Coffee",
+      amount: 30000,
+      type: "owe",
+      date: "2025-11-11",
+      status: "pending",
+    },
+  ]);
+
+  const addTransaction = (newTrx: any) => {
+    const { name, amount, type, description } = newTrx;
+    const amountNum = parseInt(amount) || 0;
+    const dateNow = new Date().toISOString().split("T")[0];
+    const newHistoryItem: Transaction = {
+      id: Date.now().toString(),
+      name,
+      title: description || "",
+      amount: amountNum,
+      type,
+      date: dateNow,
+      status: "pending",
     };
-    
-    // Menambah transaksi baru ke daftar state
-    setTransactions(prevTransactions => [newTransaction, ...prevTransactions]);
+    setHistory([newHistoryItem, ...history]);
   };
 
-  // ✅ [FUNGSI TAMBAHAN] Hapus transaksi berdasarkan ID
+  // ✅ FUNGSI HAPUS
   const deleteTransaction = (id: string) => {
-    setTransactions(prevTransactions => prevTransactions.filter(tx => tx.id !== id));
+    console.log("Menghapus ID:", id); // Cek di console apakah fungsi dipanggil
+    setHistory((prev) => prev.filter((item) => item.id !== id));
   };
 
-  // [MEMO] Menghitung total utang (owe) dan piutang (receive)
-  const { totalOwe, totalReceive } = useMemo(() => {
-    return transactions.reduce((acc, tx) => {
-      if (tx.type === 'owe') {
-        acc.totalOwe += tx.amount;
-      } else {
-        acc.totalReceive += tx.amount;
-      }
-      return acc;
-    }, { totalOwe: 0, totalReceive: 0 });
-  }, [transactions]);
-
-  // Nilai yang akan dibagikan ke semua komponen di dalamnya
-  const value = {
-    transactions,
-    addTransaction,
-    deleteTransaction, // ✅ Tambahan ke context
-    totalOwe,
-    totalReceive,
+  // ✅ FUNGSI TANDAI LUNAS
+  const markAsPaid = (id: string) => {
+    console.log("Melunasi ID:", id); // Cek di console
+    setHistory((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, status: "settled" } : item
+      )
+    );
   };
 
   return (
-    <TransactionContext.Provider value={value}>
+    <TransactionContext.Provider
+      value={{
+        contacts,
+        history,
+        addTransaction,
+        deleteTransaction, // ✅ Pastikan ini ada
+        markAsPaid, // ✅ Pastikan ini ada
+      }}
+    >
       {children}
     </TransactionContext.Provider>
   );
 };
 
-// 5. Membuat Hook (useTransactions)
 export const useTransactions = () => {
   const context = useContext(TransactionContext);
-  if (!context) {
-    throw new Error('useTransactions harus digunakan di dalam TransactionProvider');
-  }
+  if (!context)
+    throw new Error(
+      "useTransactions must be used within a TransactionProvider"
+    );
   return context;
 };
